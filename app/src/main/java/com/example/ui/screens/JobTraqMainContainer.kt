@@ -31,6 +31,8 @@ import com.example.ui.components.JobTraqTopBar
 import com.example.ui.components.HeadsUpNotificationBanner
 import kotlinx.coroutines.launch
 
+import com.example.data.AppEnvironment
+
 @Composable
 fun JobTraqMainContainer(
     user: UserEntity,
@@ -43,7 +45,9 @@ fun JobTraqMainContainer(
     onSaveProfile: (String, String, Int) -> Unit,
     onReplayOnboarding: (() -> Unit)? = null,
     initialTenant: String = "platform",
-    baseUrl: String = "http://localhost:9002",
+    activeEnvironment: AppEnvironment = AppEnvironment.DEV,
+    onEnvironmentSelected: (AppEnvironment) -> Unit = {},
+    baseUrl: String = AppEnvironment.DEV.defaultBaseUrl,
     repository: JobTraqRepository = remember { JobTraqRepository() }
 ) {
     var selectedTab by remember { mutableStateOf(JobTraqTab.PIPELINE) }
@@ -51,13 +55,16 @@ fun JobTraqMainContainer(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(initialTenant, baseUrl) {
+    LaunchedEffect(initialTenant, baseUrl, activeEnvironment) {
         if (initialTenant.isNotBlank()) {
             repository.setTenant(initialTenant)
         }
+        repository.setEnvironment(activeEnvironment)
         if (baseUrl.isNotBlank()) {
             repository.setBaseUrl(baseUrl)
-            repository.syncAllDataFromApi(baseUrl)
+            if (activeEnvironment != AppEnvironment.TEST) {
+                repository.syncAllDataFromApi(baseUrl)
+            }
         }
     }
 
@@ -104,6 +111,7 @@ fun JobTraqMainContainer(
             if (!isQuizActive && !isSettingsScreenOpen && !isReferralsScreenOpen) {
                 JobTraqTopBar(
                     currentLanguage = currentLanguage,
+                    activeEnvironment = activeEnvironment,
                     onOpenSettings = { isSettingsScreenOpen = true }
                 )
             }
@@ -129,9 +137,14 @@ fun JobTraqMainContainer(
                     currentTenant = currentTenant,
                     currentRole = currentRole,
                     currentLanguage = currentLanguage,
+                    currentEnvironment = activeEnvironment,
                     onTenantSelected = { repository.setTenant(it) },
                     onRoleSelected = { repository.setRole(it) },
                     onLanguageSelected = { repository.setLanguage(it) },
+                    onEnvironmentSelected = {
+                        onEnvironmentSelected(it)
+                        repository.setEnvironment(it)
+                    },
                     darkThemeOverride = darkThemeOverride,
                     onToggleTheme = onToggleTheme,
                     onReplayOnboarding = onReplayOnboarding,

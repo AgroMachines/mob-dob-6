@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AppEnvironment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -66,7 +67,9 @@ data class BaseUrlPreset(
 @Composable
 fun BaseUrlConfigScreen(
     currentBaseUrl: String,
+    activeEnvironment: AppEnvironment = AppEnvironment.DEV,
     onSaveBaseUrl: (String) -> Unit,
+    onSelectEnvironment: (AppEnvironment) -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     var inputUrl by remember(currentBaseUrl) { mutableStateOf(currentBaseUrl) }
@@ -173,7 +176,87 @@ fun BaseUrlConfigScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ENVIRONMENT PROFILE SELECTOR
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "ACTIVE ENVIRONMENT PROFILE",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "ACTIVE: ${activeEnvironment.keyName}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppEnvironment.values().forEach { env ->
+                        val isSelected = activeEnvironment == env
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    onSelectEnvironment(env)
+                                    inputUrl = env.defaultBaseUrl
+                                }
+                                .testTag("env_config_card_${env.keyName.lowercase()}"),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = env.keyName,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (env == AppEnvironment.TEST) "Dummy Data" else if (env == AppEnvironment.DEV) "Real API (Active)" else "Live Cluster",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (isSelected) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 10.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
 
             // Text Input Card
             Card(

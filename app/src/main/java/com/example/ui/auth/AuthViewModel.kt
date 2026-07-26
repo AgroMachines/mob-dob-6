@@ -3,6 +3,7 @@ package com.example.ui.auth
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppEnvironment
 import com.example.data.AuthDatabase
 import com.example.data.AuthRepository
 import com.example.data.UserEntity
@@ -47,7 +48,8 @@ data class AuthUiState(
     val isAuthRedirecting: Boolean = false,
     val authRedirectMessage: String = "",
     val selectedTenant: String = "platform",
-    val baseUrl: String = "http://localhost:9002",
+    val activeEnvironment: AppEnvironment = AppEnvironment.DEV,
+    val baseUrl: String = AppEnvironment.DEV.defaultBaseUrl,
     val tenantSearchQuery: String = "",
     val loggedInUser: UserEntity? = null,
     val messageSnackbar: String? = null,
@@ -100,11 +102,34 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         repository = AuthRepository(userDao)
 
         val prefs = application.getSharedPreferences("api_config_prefs", android.content.Context.MODE_PRIVATE)
-        val savedBaseUrl = prefs.getString("base_url", "http://localhost:9002") ?: "http://localhost:9002"
-        _uiState.update { it.copy(baseUrl = savedBaseUrl) }
+        val savedEnvKey = prefs.getString("active_environment", "DEV") ?: "DEV"
+        val savedEnv = AppEnvironment.fromKey(savedEnvKey)
+        val savedBaseUrl = prefs.getString("base_url", savedEnv.defaultBaseUrl) ?: savedEnv.defaultBaseUrl
+
+        _uiState.update {
+            it.copy(
+                activeEnvironment = savedEnv,
+                baseUrl = savedBaseUrl
+            )
+        }
 
         viewModelScope.launch {
             repository.seedDemoUserIfEmpty()
+        }
+    }
+
+    fun setEnvironment(env: AppEnvironment) {
+        val prefs = getApplication<Application>().getSharedPreferences("api_config_prefs", android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("active_environment", env.keyName)
+            .putString("base_url", env.defaultBaseUrl)
+            .apply()
+        _uiState.update {
+            it.copy(
+                activeEnvironment = env,
+                baseUrl = env.defaultBaseUrl,
+                messageSnackbar = "Switched to ${env.displayName} (${env.badgeTag})"
+            )
         }
     }
 

@@ -44,9 +44,12 @@ import com.example.data.I18nHelper
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.IconButton
 
+import com.example.data.AppEnvironment
+
 @Composable
 fun JobTraqTopBar(
     currentLanguage: String = "en",
+    activeEnvironment: AppEnvironment = AppEnvironment.DEV,
     onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -102,6 +105,28 @@ fun JobTraqTopBar(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Environment Profile Badge
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (activeEnvironment == AppEnvironment.DEV) MaterialTheme.colorScheme.primary
+                        else if (activeEnvironment == AppEnvironment.TEST) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.secondary
+                    ) {
+                        Text(
+                            text = activeEnvironment.keyName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            ),
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .testTag("topbar_env_badge")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     // Sync Status Badge
                     Surface(
                         shape = RoundedCornerShape(16.dp),

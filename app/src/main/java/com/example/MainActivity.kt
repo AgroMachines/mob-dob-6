@@ -151,7 +151,9 @@ fun AuthApp(viewModel: AuthViewModel = viewModel()) {
                         AuthScreenMode.BASE_URL_CONFIG -> {
                             BaseUrlConfigScreen(
                                 currentBaseUrl = uiState.baseUrl,
+                                activeEnvironment = uiState.activeEnvironment,
                                 onSaveBaseUrl = viewModel::saveBaseUrl,
+                                onSelectEnvironment = viewModel::setEnvironment,
                                 onNavigateBack = { viewModel.navigateTo(AuthScreenMode.WELCOME) }
                             )
                         }
@@ -169,6 +171,8 @@ fun AuthApp(viewModel: AuthViewModel = viewModel()) {
                                     onSaveProfile = viewModel::updateProfile,
                                     onReplayOnboarding = { viewModel.navigateTo(AuthScreenMode.ONBOARDING) },
                                     initialTenant = uiState.selectedTenant,
+                                    activeEnvironment = uiState.activeEnvironment,
+                                    onEnvironmentSelected = viewModel::setEnvironment,
                                     baseUrl = uiState.baseUrl
                                 )
                             }

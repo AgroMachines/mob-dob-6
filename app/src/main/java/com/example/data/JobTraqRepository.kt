@@ -20,6 +20,71 @@ class JobTraqRepository {
 
     private val apiScope = CoroutineScope(Dispatchers.IO)
 
+    // Active Environment Profile (Default active profile is DEV with real data)
+    private val _currentEnvironment = MutableStateFlow(AppEnvironment.DEV)
+    val currentEnvironment: StateFlow<AppEnvironment> = _currentEnvironment.asStateFlow()
+
+    fun setEnvironment(env: AppEnvironment) {
+        _currentEnvironment.value = env
+        if (env.defaultBaseUrl.isNotBlank()) {
+            _baseUrl.value = env.defaultBaseUrl
+        }
+        if (env == AppEnvironment.TEST) {
+            loadTestDummyData()
+        } else {
+            apiScope.launch {
+                syncAllDataFromApi(_baseUrl.value)
+            }
+        }
+    }
+
+    fun loadTestDummyData() {
+        _jobs.value = listOf(
+            JobEntity(
+                id = "test-job-1",
+                companyName = "Mock Test Acme Corp",
+                jobTitle = "QA Automation Lead [TEST DUMMY]",
+                status = "Applied",
+                notes = "Mock test application for local environment sandbox testing.",
+                salary = "$100,000 - $120,000",
+                location = "Local Test Suite",
+                tenantId = _currentTenant.value
+            ),
+            JobEntity(
+                id = "test-job-2",
+                companyName = "Dummy Test Labs",
+                jobTitle = "Android Test Engineer [TEST DUMMY]",
+                status = "Technical Screening",
+                notes = "Robolectric & UI test harness validation.",
+                salary = "$115,000 - $135,000",
+                location = "Test Sandbox",
+                tenantId = _currentTenant.value
+            )
+        )
+        _questions.value = listOf(
+            QuestionEntity(
+                id = "test-q-1",
+                category = "Testing",
+                questionText = "What is the primary difference between Unit Tests and Integration Tests? [TEST DUMMY]",
+                sampleAnswer = "Unit tests isolate individual functions; integration tests check interactions between modules.",
+                options = listOf("Isolation vs Integration", "Speed vs Color", "Compiler vs Runtime", "None"),
+                correctOptionIndex = 0,
+                difficulty = "Easy"
+            )
+        )
+        _feedPosts.value = listOf(
+            FeedPostEntity(
+                id = "test-post-1",
+                authorName = "Tester Bot",
+                authorRole = "QA Automation Lead",
+                content = "This is a dummy test post running in TEST environment profile with mock datasets.",
+                likesCount = 42,
+                commentsCount = 7,
+                timestamp = "Just now"
+            )
+        )
+    }
+
     // Base API URL & Multi-tenant state
     private val _baseUrl = MutableStateFlow("http://localhost:9002")
     val baseUrl: StateFlow<String> = _baseUrl.asStateFlow()
