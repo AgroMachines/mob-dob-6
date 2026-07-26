@@ -179,7 +179,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             }
             delay(1000) // Realistic authenticating & tenant redirect delay
 
-            val result = repository.loginUser(email, password)
+            val baseUrl = _uiState.value.baseUrl
+            val result = repository.loginUser(
+                email = email,
+                passwordRaw = password,
+                baseUrl = baseUrl,
+                tenantId = tenant
+            )
             result.onSuccess { user ->
                 _uiState.update {
                     it.copy(
@@ -289,7 +295,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 email = state.signupEmail,
                 passwordRaw = state.signupPassword,
                 phone = state.signupPhone,
-                avatarBadgeIndex = state.selectedAvatarIndex
+                avatarBadgeIndex = state.selectedAvatarIndex,
+                baseUrl = state.baseUrl,
+                tenantId = state.selectedTenant
             )
 
             result.onSuccess { userId ->

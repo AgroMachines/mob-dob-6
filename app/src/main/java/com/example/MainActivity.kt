@@ -168,7 +168,8 @@ fun AuthApp(viewModel: AuthViewModel = viewModel()) {
                                     onCloseEditModal = { viewModel.setEditProfileModalOpen(false) },
                                     onSaveProfile = viewModel::updateProfile,
                                     onReplayOnboarding = { viewModel.navigateTo(AuthScreenMode.ONBOARDING) },
-                                    initialTenant = uiState.selectedTenant
+                                    initialTenant = uiState.selectedTenant,
+                                    baseUrl = uiState.baseUrl
                                 )
                             }
                         }

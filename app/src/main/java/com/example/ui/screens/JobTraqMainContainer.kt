@@ -43,6 +43,7 @@ fun JobTraqMainContainer(
     onSaveProfile: (String, String, Int) -> Unit,
     onReplayOnboarding: (() -> Unit)? = null,
     initialTenant: String = "platform",
+    baseUrl: String = "http://localhost:9002",
     repository: JobTraqRepository = remember { JobTraqRepository() }
 ) {
     var selectedTab by remember { mutableStateOf(JobTraqTab.PIPELINE) }
@@ -50,9 +51,13 @@ fun JobTraqMainContainer(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(initialTenant) {
+    LaunchedEffect(initialTenant, baseUrl) {
         if (initialTenant.isNotBlank()) {
             repository.setTenant(initialTenant)
+        }
+        if (baseUrl.isNotBlank()) {
+            repository.setBaseUrl(baseUrl)
+            repository.syncAllDataFromApi(baseUrl)
         }
     }
 

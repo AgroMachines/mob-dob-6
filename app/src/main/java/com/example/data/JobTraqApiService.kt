@@ -1,5 +1,6 @@
 package com.example.data
 
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -192,156 +193,156 @@ interface JobTraqMobileApiService {
 
     // 2. Wallet & Subscriptions
     @GET("api/wallet")
-    suspend fun getWallet(@Header("Authorization") token: String): Response<ApiWalletResponse>
+    suspend fun getWallet(@Header("Authorization") token: String = ""): Response<ResponseBody>
 
     @POST("api/payments/order")
     suspend fun createPaymentOrder(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiCreateOrderRequest
     ): Response<ApiOrderResponse>
 
     @POST("api/payments/verify")
     suspend fun verifyPayment(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiPaymentVerifyRequest
     ): Response<ApiStandardResponse>
 
     @POST("api/subscriptions/create")
     suspend fun createSubscription(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiCreateSubscriptionRequest
     ): Response<ApiSubscriptionResponse>
 
     @POST("api/subscriptions/cancel")
-    suspend fun cancelSubscription(@Header("Authorization") token: String): Response<ApiStandardResponse>
+    suspend fun cancelSubscription(@Header("Authorization") token: String = ""): Response<ApiStandardResponse>
 
     // 3. Quizzes & Challenges
     @GET("api/quizzes")
     suspend fun getQuizzes(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20
-    ): Response<Any>
+    ): Response<ResponseBody>
 
     @POST("api/quizzes/progress")
     suspend fun saveQuizProgress(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiQuizProgressRequest
     ): Response<ApiStandardResponse>
 
     @POST("api/quizzes/complete")
     suspend fun completeQuiz(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiCompleteQuizRequest
     ): Response<ApiStandardResponse>
 
     @POST("api/challenges/create")
     suspend fun createChallenge(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiCreateChallengeRequest
     ): Response<ApiChallengeResponse>
 
     // 4. AI Mock Interviews
     @GET("api/interviews")
     suspend fun getInterviews(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20
-    ): Response<Any>
+    ): Response<ResponseBody>
 
     @POST("api/interviews/create")
     suspend fun createInterview(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiCreateInterviewRequest
     ): Response<ApiStandardResponse>
 
     // 5. Question Bank
     @GET("api/questions")
     suspend fun getQuestions(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20
-    ): Response<Any>
+    ): Response<ResponseBody>
 
     @POST("api/questions/bookmark")
     suspend fun bookmarkQuestion(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiBookmarkRequest
     ): Response<ApiStandardResponse>
 
     // 6. Referrals & Engagement
     @GET("api/referrals/history")
-    suspend fun getReferralHistory(@Header("Authorization") token: String): Response<Any>
+    suspend fun getReferralHistory(@Header("Authorization") token: String = ""): Response<ResponseBody>
 
     @POST("api/referrals/nudge")
     suspend fun nudgeReferralFriend(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiNudgeRequest
     ): Response<ApiStandardResponse>
 
     @POST("api/referrals/gift")
     suspend fun giftStreakProtectShield(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiGiftShieldRequest
     ): Response<ApiStandardResponse>
 
     // 7. Community Social Feed
     @GET("api/community/posts")
     suspend fun getCommunityPosts(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20
-    ): Response<Any>
+    ): Response<ResponseBody>
 
     @POST("api/community/posts")
     suspend fun createCommunityPost(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiCreatePostRequest
     ): Response<ApiStandardResponse>
 
     // 8. Job Applications Tracker
     @GET("api/jobs/applications")
     suspend fun getJobApplications(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20
-    ): Response<Any>
+    ): Response<ResponseBody>
 
     @POST("api/jobs/applications")
     suspend fun addJobApplication(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiJobApplicationRequest
     ): Response<ApiStandardResponse>
 
     @PUT("api/jobs/applications")
     suspend fun updateJobApplication(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiUpdateJobApplicationRequest
     ): Response<ApiStandardResponse>
 
     @DELETE("api/jobs/applications")
     suspend fun deleteJobApplication(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("applicationId") applicationId: String
     ): Response<ApiStandardResponse>
 
     // 9. Profile, Settings & Dashboard
     @GET("api/settings")
-    suspend fun getSettings(@Header("Authorization") token: String): Response<Any>
+    suspend fun getSettings(@Header("Authorization") token: String = ""): Response<ResponseBody>
 
     @POST("api/settings")
     suspend fun updateSettings(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Body request: ApiUpdateSettingsRequest
     ): Response<ApiStandardResponse>
 
     @GET("api/profile/activities")
     suspend fun getProfileActivities(
-        @Header("Authorization") token: String,
+        @Header("Authorization") token: String = "",
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20
-    ): Response<Any>
+    ): Response<ResponseBody>
 
     @GET("api/dashboard")
-    suspend fun getDashboardSummary(@Header("Authorization") token: String): Response<Any>
+    suspend fun getDashboardSummary(@Header("Authorization") token: String = ""): Response<ResponseBody>
 }

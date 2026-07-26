@@ -1,11 +1,14 @@
 package com.example.data
 
 import com.example.BuildConfig
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -15,7 +18,17 @@ import java.util.UUID
 
 class JobTraqRepository {
 
-    // Multi-tenant & Role state
+    private val apiScope = CoroutineScope(Dispatchers.IO)
+
+    // Base API URL & Multi-tenant state
+    private val _baseUrl = MutableStateFlow("http://localhost:9002")
+    val baseUrl: StateFlow<String> = _baseUrl.asStateFlow()
+
+    fun setBaseUrl(url: String) {
+        if (url.isNotBlank()) {
+            _baseUrl.value = url
+        }
+    }
     private val _currentTenant = MutableStateFlow("platform") // "platform", "acme", "global"
     val currentTenant: StateFlow<String> = _currentTenant.asStateFlow()
 
@@ -693,22 +706,61 @@ class JobTraqRepository {
     // Job Operations
     fun addJob(job: JobEntity) {
         _jobs.value = listOf(job) + _jobs.value
+        apiScope.launch {
+            try {
+                val apiService = RetrofitClient.createApiService(_baseUrl.value)
+                apiService.addJobApplication(
+                    request = ApiJobApplicationRequest(
+                        title = job.jobTitle,
+                        company = job.companyName,
+                        status = job.status,
+                        location = job.location,
+                        url = "",
+                        salaryRange = job.salary,
+                        notes = job.notes
+                    )
+                )
+            } catch (e: Exception) {}
+        }
     }
 
     fun updateJobStatus(jobId: String, newStatus: String) {
         _jobs.value = _jobs.value.map {
             if (it.id == jobId) it.copy(status = newStatus, updatedAt = System.currentTimeMillis()) else it
         }
+        apiScope.launch {
+            try {
+                val apiService = RetrofitClient.createApiService(_baseUrl.value)
+                apiService.updateJobApplication(
+                    request = ApiUpdateJobApplicationRequest(
+                        applicationId = jobId,
+                        updateData = mapOf("status" to newStatus)
+                    )
+                )
+            } catch (e: Exception) {}
+        }
     }
 
     fun deleteJob(jobId: String) {
         _jobs.value = _jobs.value.filter { it.id != jobId }
+        apiScope.launch {
+            try {
+                val apiService = RetrofitClient.createApiService(_baseUrl.value)
+                apiService.deleteJobApplication(applicationId = jobId)
+            } catch (e: Exception) {}
+        }
     }
 
     // Question & Bookmark Operations
     fun toggleBookmark(questionId: String) {
         _questions.value = _questions.value.map {
             if (it.id == questionId) it.copy(isBookmarked = !it.isBookmarked) else it
+        }
+        apiScope.launch {
+            try {
+                val apiService = RetrofitClient.createApiService(_baseUrl.value)
+                apiService.bookmarkQuestion(request = ApiBookmarkRequest(questionId = questionId))
+            } catch (e: Exception) {}
         }
     }
 
@@ -747,6 +799,18 @@ class JobTraqRepository {
             xp = _walletState.value.xp + 50,
             coins = _walletState.value.coins + 10
         )
+        apiScope.launch {
+            try {
+                val apiService = RetrofitClient.createApiService(_baseUrl.value)
+                apiService.createCommunityPost(
+                    request = ApiCreatePostRequest(
+                        title = "Discussion",
+                        content = content,
+                        type = "Discussion"
+                    )
+                )
+            } catch (e: Exception) {}
+        }
     }
 
     fun toggleLikePost(postId: String) {
@@ -1306,6 +1370,231 @@ class JobTraqRepository {
         ) + _referralActivityLogs.value
 
         return Pair(true, "Gifted 1 Streak Freeze to $friendName for 200 coins!")
+    }
+
+    // --- Realtime API Sync Engine ---
+    suspend fun syncAllDataFromApi(targetUrl: String = _baseUrl.value) = withContext(Dispatchers.IO) {
+        if (targetUrl.isBlank()) return@withContext
+        val cleanUrl = if (targetUrl.endsWith("/")) targetUrl else "$targetUrl/"
+        try {
+            val apiService = RetrofitClient.createApiService(cleanUrl)
+            fetchJobsFromApi(apiService)
+            fetchCommunityPostsFromApi(apiService)
+            fetchQuestionsFromApi(apiService)
+            fetchQuizzesFromApi(apiService)
+            fetchInterviewsFromApi(apiService)
+            fetchReferralsFromApi(apiService)
+            fetchWalletFromApi(apiService)
+        } catch (e: Exception) {
+            // Silence network connection issues for seamless UI resilience
+        }
+    }
+
+    private suspend fun fetchJobsFromApi(apiService: JobTraqMobileApiService) {
+        try {
+            val res = apiService.getJobApplications()
+            if (res.isSuccessful && res.body() != null) {
+                val jsonStr = res.body()!!.string()
+                val jsonArray = if (jsonStr.trim().startsWith("[")) {
+                    JSONArray(jsonStr)
+                } else {
+                    val obj = JSONObject(jsonStr)
+                    obj.optJSONArray("data") ?: obj.optJSONArray("jobs") ?: obj.optJSONArray("applications")
+                }
+                if (jsonArray != null && jsonArray.length() > 0) {
+                    val list = mutableListOf<JobEntity>()
+                    for (i in 0 until jsonArray.length()) {
+                        val item = jsonArray.getJSONObject(i)
+                        list.add(
+                            JobEntity(
+                                id = item.optString("id").ifBlank { "job-$i" },
+                                companyName = item.optString("company").ifBlank { item.optString("companyName", "Company") },
+                                jobTitle = item.optString("title").ifBlank { item.optString("jobTitle", "Engineer") },
+                                status = item.optString("status", "Applied"),
+                                notes = item.optString("notes", ""),
+                                salary = item.optString("salaryRange").ifBlank { item.optString("salary", "$120,000") },
+                                location = item.optString("location", "Remote"),
+                                interviewDate = item.optString("interviewDate", ""),
+                                hrName = item.optString("hrName", ""),
+                                hrNumber = item.optString("hrNumber", ""),
+                                hrEmail = item.optString("hrEmail", ""),
+                                tenantId = item.optString("tenantId", _currentTenant.value)
+                            )
+                        )
+                    }
+                    _jobs.value = list
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private suspend fun fetchCommunityPostsFromApi(apiService: JobTraqMobileApiService) {
+        try {
+            val res = apiService.getCommunityPosts()
+            if (res.isSuccessful && res.body() != null) {
+                val jsonStr = res.body()!!.string()
+                val jsonArray = if (jsonStr.trim().startsWith("[")) {
+                    JSONArray(jsonStr)
+                } else {
+                    val obj = JSONObject(jsonStr)
+                    obj.optJSONArray("data") ?: obj.optJSONArray("posts")
+                }
+                if (jsonArray != null && jsonArray.length() > 0) {
+                    val list = mutableListOf<FeedPostEntity>()
+                    for (i in 0 until jsonArray.length()) {
+                        val item = jsonArray.getJSONObject(i)
+                        list.add(
+                            FeedPostEntity(
+                                id = item.optString("id").ifBlank { "post-$i" },
+                                authorName = item.optString("authorName").ifBlank { item.optString("author", "Member") },
+                                authorRole = item.optString("authorRole", "Engineer"),
+                                content = item.optString("content").ifBlank { item.optString("title", "") },
+                                likesCount = item.optInt("likesCount", item.optInt("likes", 0)),
+                                commentsCount = item.optInt("commentsCount", item.optInt("comments", 0)),
+                                isLiked = item.optBoolean("isLiked", false),
+                                timestamp = item.optString("timestamp", "Recently"),
+                                tenantId = item.optString("tenantId", _currentTenant.value)
+                            )
+                        )
+                    }
+                    _feedPosts.value = list
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private suspend fun fetchQuestionsFromApi(apiService: JobTraqMobileApiService) {
+        try {
+            val res = apiService.getQuestions()
+            if (res.isSuccessful && res.body() != null) {
+                val jsonStr = res.body()!!.string()
+                val jsonArray = if (jsonStr.trim().startsWith("[")) {
+                    JSONArray(jsonStr)
+                } else {
+                    val obj = JSONObject(jsonStr)
+                    obj.optJSONArray("data") ?: obj.optJSONArray("questions")
+                }
+                if (jsonArray != null && jsonArray.length() > 0) {
+                    val list = mutableListOf<QuestionEntity>()
+                    for (i in 0 until jsonArray.length()) {
+                        val item = jsonArray.getJSONObject(i)
+                        val optionsArr = item.optJSONArray("options")
+                        val optionsList = mutableListOf<String>()
+                        if (optionsArr != null) {
+                            for (j in 0 until optionsArr.length()) {
+                                optionsList.add(optionsArr.getString(j))
+                            }
+                        }
+                        list.add(
+                            QuestionEntity(
+                                id = item.optString("id").ifBlank { "q-$i" },
+                                questionText = item.optString("questionText").ifBlank { item.optString("question", "Question $i") },
+                                category = item.optString("category", "Technical"),
+                                difficulty = item.optString("difficulty", "Medium"),
+                                sampleAnswer = item.optString("sampleAnswer").ifBlank { item.optString("answer", "Sample answer") },
+                                options = if (optionsList.isNotEmpty()) optionsList else listOf("Option A", "Option B", "Option C", "Option D"),
+                                correctOptionIndex = item.optInt("correctOptionIndex", 0),
+                                isBookmarked = item.optBoolean("isBookmarked", false)
+                            )
+                        )
+                    }
+                    _questions.value = list
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private suspend fun fetchQuizzesFromApi(apiService: JobTraqMobileApiService) {
+        try {
+            val res = apiService.getQuizzes()
+            if (res.isSuccessful && res.body() != null) {
+                val jsonStr = res.body()!!.string()
+                val jsonArray = if (jsonStr.trim().startsWith("[")) {
+                    JSONArray(jsonStr)
+                } else {
+                    val obj = JSONObject(jsonStr)
+                    obj.optJSONArray("data") ?: obj.optJSONArray("quizzes")
+                }
+                if (jsonArray != null && jsonArray.length() > 0) {
+                    val list = mutableListOf<QuizEntity>()
+                    for (i in 0 until jsonArray.length()) {
+                        val item = jsonArray.getJSONObject(i)
+                        list.add(
+                            QuizEntity(
+                                id = item.optString("id").ifBlank { "quiz-$i" },
+                                title = item.optString("title", "Practice Quiz"),
+                                description = item.optString("description", "Test domain knowledge"),
+                                questionCount = item.optInt("questionCount", 5),
+                                questions = _questions.value.take(5)
+                            )
+                        )
+                    }
+                    _quizzes.value = list
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private suspend fun fetchInterviewsFromApi(apiService: JobTraqMobileApiService) {
+        // AI Interview questions and analysis leverage the questions API and analyzeAnswerWithAI
+    }
+
+    private suspend fun fetchReferralsFromApi(apiService: JobTraqMobileApiService) {
+        try {
+            val res = apiService.getReferralHistory()
+            if (res.isSuccessful && res.body() != null) {
+                val jsonStr = res.body()!!.string()
+                val jsonArray = if (jsonStr.trim().startsWith("[")) {
+                    JSONArray(jsonStr)
+                } else {
+                    val obj = JSONObject(jsonStr)
+                    obj.optJSONArray("data") ?: obj.optJSONArray("referrals")
+                }
+                if (jsonArray != null && jsonArray.length() > 0) {
+                    val list = mutableListOf<ReferralHistoryEntity>()
+                    for (i in 0 until jsonArray.length()) {
+                        val item = jsonArray.getJSONObject(i)
+                        list.add(
+                            ReferralHistoryEntity(
+                                id = item.optString("id").ifBlank { "ref-$i" },
+                                referrerUserId = "user-alex-101",
+                                referrerName = "Alex Rivera",
+                                referredEmailOrName = item.optString("referredEmailOrName").ifBlank { item.optString("friendName").ifBlank { item.optString("name", "Friend") } },
+                                referralDate = System.currentTimeMillis(),
+                                status = item.optString("status", "Pending"),
+                                rewardAmount = item.optInt("rewardAmount", 50),
+                                department = item.optString("department", "Engineering"),
+                                jobTitle = item.optString("jobTitle", "Software Engineer")
+                            )
+                        )
+                    }
+                    _referrals.value = list
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private suspend fun fetchWalletFromApi(apiService: JobTraqMobileApiService) {
+        try {
+            val res = apiService.getWallet()
+            if (res.isSuccessful && res.body() != null) {
+                val jsonStr = res.body()!!.string()
+                val obj = JSONObject(jsonStr)
+                val walletObj = obj.optJSONObject("wallet") ?: obj
+                _walletState.value = _walletState.value.copy(
+                    coins = walletObj.optInt("coins", _walletState.value.coins),
+                    flashCoins = walletObj.optInt("flashCoins", _walletState.value.flashCoins),
+                    xp = walletObj.optInt("xp", _walletState.value.xp),
+                    streakFreezes = walletObj.optInt("streakFreezes", _walletState.value.streakFreezes)
+                )
+            }
+        } catch (e: Exception) {
+        }
     }
 }
 
